@@ -1,0 +1,203 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="row" style="height: 80vh;">
+
+    <!-- Sidebar: Chat Sessions -->
+    <div class="col-md-3 border-end pe-3 d-flex flex-column">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h6 class="mb-0"><i class="bi bi-chat-dots"></i> Sessions</h6>
+            <form method="POST" action="{{ url_for('chat.new_session') }}">
+                <button class="btn btn-sm btn-dark">
+                    <i class="bi bi-plus"></i> New
+                </button>
+            </form>
+        </div>
+
+        <!-- Search Box -->
+        <form method="GET" action="{{ url_for('chat.search') }}" class="mb-3">
+            <div class="input-group input-group-sm">
+                <input type="text" name="q" class="form-control"
+                       placeholder="Search chats...">
+                <button type="submit" class="btn btn-outline-dark">
+                    <i class="bi bi-search"></i>
+                </button>
+            </div>
+        </form>
+
+        <div class="overflow-auto flex-grow-1">
+            {% if sessions %}
+                {% for s in sessions %}
+                <div class="d-flex align-items-center justify-content-between mb-1">
+                    <a href="{{ url_for('chat.session_view', session_id=s.id) }}"
+                       class="list-group-item list-group-item-action rounded flex-grow-1
+                              {% if active_session and active_session.id == s.id %}active{% endif %}"
+                       style="padding: 8px 10px;">
+                        <i class="bi bi-chat-left-text"></i>
+                        {{ s.title[:30] }}{% if s.title|length > 30 %}...{% endif %}
+                    </a>
+                    <form method="POST" action="{{ url_for('chat.delete_session', session_id=s.id) }}"
+                          onsubmit="return confirm('Delete this session?')" class="ms-1">
+                        <button class="btn btn-sm btn-outline-danger border-0" title="Delete">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    </form>
+                </div>
+                {% endfor %}
+            {% else %}
+                <p class="text-muted small">No sessions yet. Click "+ New" to start.</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Main Chat Area -->
+    <div class="col-md-9 d-flex flex-column">
+
+        {% if active_session %}
+            <h6 class="mb-3 text-muted">
+                <i class="bi bi-chat-dots"></i> {{ active_session.title }}
+            </h6>
+
+            <!-- Messages -->
+            <div class="flex-grow-1 overflow-auto mb-3 p-3"
+                 id="chat-messages" style="max-height: 55vh;">
+
+                {% if messages %}
+                    {% for msg in messages %}
+                    <div class="mb-3 d-flex {% if msg.role == 'user' %}justify-content-end{% endif %}">
+                        <div class="p-3 {% if msg.role == 'user' %}chat-bubble-user{% else %}chat-bubble-ai{% endif %}"
+                             style="max-width: 80%; white-space: pre-wrap; font-size: 0.92rem;">
+                            {% if msg.role == 'assistant' %}
+                                <small class="d-block mb-1" style="color:#a08070;">
+                                    <i class="bi bi-robot"></i> AI Assistant
+                                </small>
+                            {% endif %}
+                            {{ msg.content }}
+                        </div>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <div class="text-center text-muted mt-5">
+                        <i class="bi bi-chat-quote" style="font-size: 2.5rem; color:#e8c8bc;"></i>
+                        <p class="mt-2">Ask anything about your uploaded documents!</p>
+                    </div>
+                {% endif %}
+
+                <!-- Typing indicator -->
+                <div id="typing-indicator" class="mb-3 d-none">
+                    <div class="p-3 chat-bubble-ai d-inline-block">
+                        <span class="spinner-border spinner-border-sm me-2"></span>
+                        AI is thinking...
+                    </div>
+                </div>
+            </div>
+
+            <!-- Input Box -->
+            <div class="input-group">
+                <input type="text" id="user-input" class="form-control form-control-lg"
+                       placeholder="Ask a question about your documents..."
+                       autocomplete="off">
+                <button class="btn btn-dark px-4" id="send-btn" onclick="sendMessage()">
+                    <i class="bi bi-send"></i> Send
+                </button>
+            </div>
+
+        {% else %}
+            <!-- No session selected -->
+            <div class="text-center mt-5">
+                <i class="bi bi-chat-square-dots" style="font-size: 3rem; color: #e8c8bc;"></i>
+                <h5 class="mt-3 text-muted">Select a session or start a new chat</h5>
+                <form method="POST" action="{{ url_for('chat.new_session') }}" class="mt-3">
+                    <button class="btn btn-dark">
+                        <i class="bi bi-plus-circle"></i> Start New Chat
+                    </button>
+                </form>
+                <p class="text-muted mt-3 small">
+                    Make sure you've uploaded documents in the
+                    <a href="{{ url_for('documents.dashboard') }}">Dashboard</a> first.
+                </p>
+            </div>
+        {% endif %}
+
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function scrollToBottom() {
+        const chatBox = document.getElementById('chat-messages');
+        if (chatBox) chatBox.scrollTop = chatBox.scrollHeight;
+    }
+    scrollToBottom();
+
+    document.getElementById('user-input')?.addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') sendMessage();
+    });
+
+    function sendMessage() {
+        const input   = document.getElementById('user-input');
+        const sendBtn = document.getElementById('send-btn');
+        const query   = input.value.trim();
+
+        if (!query) return;
+
+        const chatBox = document.getElementById('chat-messages');
+        chatBox.innerHTML += `
+            <div class="mb-3 d-flex justify-content-end">
+                <div class="p-3 chat-bubble-user" style="max-width:80%; white-space:pre-wrap; font-size:0.92rem;">
+                    ${escapeHtml(query)}
+                </div>
+            </div>`;
+        scrollToBottom();
+
+        document.getElementById('typing-indicator').classList.remove('d-none');
+        input.value = '';
+        input.disabled = true;
+        sendBtn.disabled = true;
+        scrollToBottom();
+
+        {% if active_session %}
+        fetch("{{ url_for('chat.ask', session_id=active_session.id) }}", {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ query: query })
+        })
+        .then(res => res.json())
+        .then(data => {
+            document.getElementById('typing-indicator').classList.add('d-none');
+            chatBox.innerHTML += `
+                <div class="mb-3 d-flex">
+                    <div class="p-3 chat-bubble-ai" style="max-width:80%; white-space:pre-wrap; font-size:0.92rem;">
+                        <small class="d-block mb-1" style="color:#a08070;"><i class="bi bi-robot"></i> AI Assistant</small>
+                        ${escapeHtml(data.answer)}
+                    </div>
+                </div>`;
+            scrollToBottom();
+        })
+        .catch(err => {
+            document.getElementById('typing-indicator').classList.add('d-none');
+            chatBox.innerHTML += `
+                <div class="mb-3">
+                    <div class="p-3 chat-bubble-ai" style="max-width:80%; border-left: 3px solid #f0a0a0;">
+                        Error: Could not get a response. Please try again.
+                    </div>
+                </div>`;
+            scrollToBottom();
+        })
+        .finally(() => {
+            input.disabled = false;
+            sendBtn.disabled = false;
+            input.focus();
+        });
+        {% endif %}
+    }
+
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.appendChild(document.createTextNode(text));
+        return div.innerHTML;
+    }
+</script>
+{% endblock %}
