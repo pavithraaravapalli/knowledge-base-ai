@@ -90,31 +90,50 @@ def logout():
 @login_required
 def profile():
     if request.method == 'POST':
-        new_username     = request.form.get('username').strip()
-        current_password = request.form.get('current_password')
-        new_password     = request.form.get('new_password')
-        confirm_password = request.form.get('confirm_password')
+        form_type        = request.form.get('form_type')
+        new_username     = request.form.get('username', '').strip()
+        current_password = request.form.get('current_password', '')
+        new_password     = request.form.get('new_password', '')
+        confirm_password = request.form.get('confirm_password', '')
 
-        # Update username
-        if new_username and new_username != current_user.username:
+        if form_type == 'username':
+            if not new_username:
+                flash('Username cannot be empty.', 'danger')
+                return redirect(url_for('auth.profile'))
+
+            if new_username == current_user.username:
+                flash('That is already your username.', 'info')
+                return redirect(url_for('auth.profile'))
+
             if User.query.filter_by(username=new_username).first():
                 flash('Username already taken.', 'danger')
                 return redirect(url_for('auth.profile'))
+
             current_user.username = new_username
             db.session.commit()
             flash('Username updated successfully!', 'success')
 
-        # Update password
-        if current_password:
+        elif form_type == 'password':
+            if not current_password:
+                flash('Please enter your current password.', 'danger')
+                return redirect(url_for('auth.profile'))
+
             if not check_password_hash(current_user.password_hash, current_password):
                 flash('Current password is incorrect.', 'danger')
                 return redirect(url_for('auth.profile'))
-            if new_password != confirm_password:
-                flash('New passwords do not match.', 'danger')
+
+            if not new_password:
+                flash('Please enter a new password.', 'danger')
                 return redirect(url_for('auth.profile'))
+
             if len(new_password) < 6:
                 flash('New password must be at least 6 characters.', 'danger')
                 return redirect(url_for('auth.profile'))
+
+            if new_password != confirm_password:
+                flash('New passwords do not match.', 'danger')
+                return redirect(url_for('auth.profile'))
+
             current_user.password_hash = generate_password_hash(new_password)
             db.session.commit()
             flash('Password updated successfully!', 'success')

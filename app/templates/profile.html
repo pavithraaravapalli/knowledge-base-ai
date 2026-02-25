@@ -38,16 +38,17 @@
         <!-- Update Username -->
         <div class="card shadow-sm mb-4">
             <div class="card-body">
-                <h5 class="card-title mb-3"><i class="bi bi-person"></i> Update Username</h5>
+                <h5 class="card-title mb-3">
+                    <i class="bi bi-person"></i> Update Username
+                </h5>
                 <form method="POST">
+                    <!-- form_type tells backend which form was submitted -->
+                    <input type="hidden" name="form_type" value="username">
                     <div class="mb-3">
-                        <label class="form-label">Username</label>
+                        <label class="form-label">New Username</label>
                         <input type="text" name="username" class="form-control"
                                value="{{ current_user.username }}" required>
                     </div>
-                    <input type="hidden" name="current_password" value="">
-                    <input type="hidden" name="new_password" value="">
-                    <input type="hidden" name="confirm_password" value="">
                     <button type="submit" class="btn btn-dark">
                         <i class="bi bi-save"></i> Update Username
                     </button>
@@ -58,9 +59,12 @@
         <!-- Change Password -->
         <div class="card shadow-sm mb-4">
             <div class="card-body">
-                <h5 class="card-title mb-3"><i class="bi bi-lock"></i> Change Password</h5>
+                <h5 class="card-title mb-3">
+                    <i class="bi bi-lock"></i> Change Password
+                </h5>
                 <form method="POST">
-                    <input type="hidden" name="username" value="{{ current_user.username }}">
+                    <!-- form_type tells backend which form was submitted -->
+                    <input type="hidden" name="form_type" value="password">
                     <div class="mb-3">
                         <label class="form-label">Current Password</label>
                         <input type="password" name="current_password" class="form-control"
